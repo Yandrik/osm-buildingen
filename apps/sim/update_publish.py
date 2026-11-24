@@ -114,9 +114,17 @@ def publish(cli, client, output, previous, manifest, also_data, workers):
         raise ValueError("Build has no index.html")
     if not also_data and any(path.relative_to(output).parts[0] == "data" for path in files):
         raise ValueError("Refusing to upload data during an app-only update")
+    # The live manifest is committed only after the complete snapshot is uploaded.
+    upload_data = also_data and (
+        previous is None or any(
+            manifest.get(key) != previous.get(key)
+            for key in ("dataVersion", "terrainBytes", "terrainChunkBytes", "files")
+        )
+    )
     pending = [
         path for path in files
         if path not in (output / "index.html", output / "deployment.json")
+        and (upload_data or path.relative_to(output).parts[0] != "data")
     ]
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for count, _ in enumerate(
@@ -132,23 +140,23 @@ def publish(cli, client, output, previous, manifest, also_data, workers):
             verify_one(client, output, relative)
     if read_manifest(cli, client, allow_missing=also_data) != previous:
         raise ValueError("Live data manifest changed during upload; entry point was not changed")
-    if also_data:
+    if upload_data:
         upload_one(cli, client, output, output / "deployment.json")
         verify_one(client, output, "deployment.json")
     upload_one(cli, client, output, output / "index.html")
     verify_one(client, output, "index.html")
     print(
-        f"Published {len(pending) + 1 + int(also_data)} files: "
+        f"Published {len(pending) + 1 + int(upload_data)} files: "
         f"{client.public(f'{REMOTE}/')}\n"
         f"Data snapshot: {manifest['dataVersion']} "
-        f"({'uploaded' if also_data else 'unchanged; no data uploaded'})",
+        f"({'uploaded' if upload_data else 'unchanged; no data uploaded'})",
         flush=True,
     )
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--also-data", action="store_true", help="stage and upload runtime data too")
+    parser.add_argument("--also-data", action="store_true", help="stage runtime data and upload it if changed")
     parser.add_argument(
         "--filebrowser-cli", type=Path,
         default=Path(os.environ.get("FILEBROWSER_CLI", str(DEFAULT_CLI))),

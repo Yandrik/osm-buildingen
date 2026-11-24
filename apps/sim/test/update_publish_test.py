@@ -83,10 +83,19 @@ class PublishTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             cli, client, order = self.publish_fixture(root, True)
-            with patch.object(publisher, "read_manifest", return_value=MANIFEST):
-                publisher.publish(cli, client, root, MANIFEST, MANIFEST, True, 1)
+            previous = {**MANIFEST, "dataVersion": "b" * 20}
+            with patch.object(publisher, "read_manifest", return_value=previous):
+                publisher.publish(cli, client, root, previous, MANIFEST, True, 1)
         self.assertIn("paris-ride/data/snapshot/chunk.bin", order[:-2])
         self.assertEqual(order[-2:], ["paris-ride/deployment.json", "paris-ride/index.html"])
+
+    def test_also_data_skips_the_live_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cli, client, order = self.publish_fixture(root, True)
+            with patch.object(publisher, "read_manifest", return_value=MANIFEST):
+                publisher.publish(cli, client, root, MANIFEST, MANIFEST, True, 1)
+        self.assertEqual(order, ["paris-ride/assets/app.js", "paris-ride/index.html"])
 
     def test_unexpected_data_is_refused_in_app_only_mode(self):
         with tempfile.TemporaryDirectory() as directory:

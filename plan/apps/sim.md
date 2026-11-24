@@ -30,11 +30,12 @@ custom server Cache-Control headers still require access to the Caddy site confi
 `python3 apps/sim/update_publish.py` rebuilds and republishes **only the app**.
 It reads the live deployment manifest through the publisher skill CLI and reuses
 its data snapshot and terrain segment settings without touching local/remote data.
-`--also-data` runs the existing stager and uploads runtime data too. Both modes
+`--also-data` runs the existing stager and uploads runtime data only if the
+snapshot differs from the live manifest. Both modes
 build in an isolated temporary directory, preserve old hashed assets/snapshots,
 retry exact-path uploads, and verify app asset bytes before publishing HTML last.
-Data manifest changes during the build/upload abort publication. Only data-inclusive
-updates replace `deployment.json`; ordinary code updates leave it unchanged.
+Data manifest changes during the build/upload abort publication. Only publishing a
+different snapshot replaces `deployment.json`; ordinary code updates leave it unchanged.
 The script imports the configured File Browser CLI for API/auth operations, keeps
 credentials out of the repository and browser, and never changes `tools.json`.
 Python unit tests cover the two modes, validation, upload ordering, refusal of

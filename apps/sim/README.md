@@ -44,13 +44,14 @@ From the repository root (or invoke the script by absolute path from elsewhere):
 
 ```sh
 python3 apps/sim/update_publish.py              # from the repo root: app only
-python3 apps/sim/update_publish.py --also-data  # rebuild and upload runtime data too
+python3 apps/sim/update_publish.py --also-data  # stage runtime data; upload if changed
 ```
 
 App-only updates read the live `deployment.json` to select the existing terrain
 snapshot and build settings; they never scan, stage, or upload local data and leave
 the remote data manifest unchanged. `--also-data` uses the staging command below
-and uploads runtime data before changing the manifest and entry point. Old assets
+and uploads runtime data only if the staged snapshot differs from the live one,
+before changing the manifest and entry point. Old assets
 and data snapshots are preserved. App assets are byte-verified before publishing
 `index.html` last; a changed live data manifest aborts publication.
 
