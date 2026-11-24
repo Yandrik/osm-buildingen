@@ -211,6 +211,62 @@ describe('worship: mapped parts', () => {
     expect(tower?.spec.roof.shape).toBe('pyramidal');
   });
 
+  it('keeps parts mapped without a roof shape flat, so a drum keeps its walls under the dome', () => {
+    // Body, drum and dome, stacked as the Église du Dôme is mapped.
+    const parts = partsOf(
+      generateBuilding(
+        church({
+          footprint: { outer: rect(30, 30) },
+          height: 50,
+          parts: [
+            { footprint: { outer: rect(30, 30) }, height: 20 },
+            { footprint: { outer: rect(16, 16, 7, 7) }, minHeight: 20, height: 32 },
+            {
+              footprint: { outer: rect(16, 16, 7, 7) },
+              minHeight: 32,
+              height: 44,
+              roof: { shape: 'dome', height: 8 },
+            },
+          ],
+        }),
+      ),
+    );
+    const [body, drum, dome] = parts;
+    expect(body?.spec.roof.shape).toBe('flat');
+    expect(body?.spec.wallHeight).toBe(20);
+    expect(drum?.spec.roof.shape).toBe('flat');
+    expect(drum?.spec.wallHeight).toBe(12);
+    // High above the ground, but standing on the church body: no towers, no belfries.
+    expect(drum?.spec.volume).toBe('main');
+    expect(dome?.spec.volume).toBe('main');
+    for (const p of parts) expect(tilesOf(p).some((id) => id.startsWith('belfry'))).toBe(false);
+  });
+
+  it('keeps a tower shaft that carries its belfry stage flat and without a belfry of its own', () => {
+    const [shaft, stage] = partsOf(
+      generateBuilding(
+        church({
+          footprint: { outer: rect(8, 8) },
+          height: 50,
+          parts: [
+            { footprint: { outer: rect(8, 8) }, height: 30 },
+            {
+              footprint: { outer: rect(8, 8) },
+              minHeight: 30,
+              height: 50,
+              roof: { shape: 'pyramidal', height: 10 },
+            },
+          ],
+        }),
+      ),
+    );
+    expect(shaft?.spec.volume).toBe('tower');
+    expect(shaft?.spec.roof.shape).toBe('flat');
+    expect(tilesOf(shaft as BuildingDebug).some((id) => id.startsWith('belfry'))).toBe(false);
+    // A stage standing on a tower is a tower itself.
+    expect(stage?.spec.volume).toBe('tower');
+  });
+
   it('ignores the level count: rows follow the wall height', () => {
     const one = partsOf(generateBuilding(mapped({ levels: 1 })));
     const many = partsOf(generateBuilding(mapped({ levels: 9 })));

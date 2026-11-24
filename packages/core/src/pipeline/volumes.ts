@@ -61,6 +61,45 @@ export function volumeOf(spec: ResolvedSpec): PartVolume {
   return 'main';
 }
 
+/** Parts starting this high stand on another part; under this they stand on the ground. */
+const RAISED_BASE = 2.5;
+
+/** Index of the part that part `i` stands on: one ending where it begins, under its centre; -1 when none. */
+function carrierOf(specs: readonly (ResolvedSpec | null)[], i: number): number {
+  const s = specs[i];
+  if (!s) return -1;
+  return specs.findIndex(
+    (o, k) =>
+      k !== i &&
+      o !== null &&
+      Math.abs(o.base + o.wallHeight + o.roof.height - s.base) <= STACKED &&
+      pointInRing(s.metrics.box.center, o.footprint.outer),
+  );
+}
+
+/**
+ * Roles of all parts of a place of worship. A raised part is judged by its height
+ * above the ground too, so on its own every drum on a church body would pass for a
+ * tower: one stays a tower only when what it stands on is a tower (a belfry stage
+ * on the shaft). Thin parts in between (a cornice ring) are looked through.
+ */
+export function volumesOf(specs: readonly (ResolvedSpec | null)[]): PartVolume[] {
+  const volumes: PartVolume[] = specs.map((s) => (s ? volumeOf(s) : 'main'));
+  const order = specs
+    .map((s, i) => ({ base: s?.base ?? 0, i }))
+    .sort((a, b) => a.base - b.base || a.i - b.i)
+    .map((o) => o.i);
+  for (const i of order) {
+    const s = specs[i];
+    if (!s || volumes[i] !== 'tower' || s.base < RAISED_BASE) continue;
+    let k = carrierOf(specs, i);
+    for (let hops = 0; k >= 0 && volumes[k] === 'small' && hops < specs.length; hops++)
+      k = carrierOf(specs, k);
+    if (k >= 0 && volumes[k] !== 'tower') volumes[i] = 'main';
+  }
+  return volumes;
+}
+
 /**
  * Gives a spec its role and, for types whose style lays rows out by volume
  * (`TypeStyle.rows`), divides its walls into rows: tall ones on the main body
@@ -82,6 +121,27 @@ export function setVolume(spec: ResolvedSpec, volume: PartVolume): void {
   n = Math.max(1, n);
   const each = mm(wall / n);
   spec.levelHeights = Array.from({ length: n }, (_, i) => (i === n - 1 ? mm(wall - each * (n - 1)) : each));
+}
+
+/** A part starting this close to another's top stands on it. */
+const STACKED = 0.5;
+
+/**
+ * Whether another part stands on top of part `i` (a dome on its drum, a belfry on
+ * the tower shaft). Such a part ends flat where the next one begins: a roof of its
+ * own would cut into the walls of the part above.
+ */
+export function carriesPart(specs: readonly (ResolvedSpec | null)[], i: number): boolean {
+  const s = specs[i];
+  if (!s) return false;
+  const top = s.base + s.wallHeight + s.roof.height;
+  return specs.some(
+    (o, k) =>
+      k !== i &&
+      o !== null &&
+      Math.abs(o.base - top) <= STACKED &&
+      pointInRing(o.metrics.box.center, s.footprint.outer),
+  );
 }
 
 /**

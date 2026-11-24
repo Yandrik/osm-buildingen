@@ -13,7 +13,7 @@ part only gets a role, `ResolvedSpec.volume`, judged from its resolved shape
 | Volume | Rule | Facade |
 |---|---|---|
 | `small` | area < 4 m², narrower than 1.5 m, or walls under 2.5 m (a spire mapped as its own part); oblong and under 2.5 m wide (a buttress); walls more than 6 × the longer side (a pier, a corner turret); a skillion at least twice as high as the plan is long (the weathering of a buttress) | blank wall only |
-| `tower` | footprint at most 2.2 : 1 and wall top at least 1.4 × its longer side above the ground | windows in the shaft, clock, belfry in the top row |
+| `tower` | footprint at most 2.2 : 1 and wall top at least 1.4 × its longer side above the ground; a part from 2.5 m up only if the part it stands on is a tower too (small parts in between are looked through), so a drum or dome on the church body is `main` (`volumesOf`) | windows in the shaft, clock, belfry in the top row |
 | `main` | everything else: nave, aisles, apse, chancel, transept, porch | one big window per bay, portal |
 
 Tiles name the volumes they may appear on (`FacadeTile.volumes`); tiles
@@ -21,7 +21,13 @@ without the field fit every volume. Other types always resolve to `main`.
 
 What a part gets besides its tiles:
 
-- **Roof shape.** A tower part without a mapped `roof:shape` gets a pyramid.
+- **Roof shape.** A part without a mapped `roof:shape` is flat, as in OSM; the
+  style's pitched roofs would be fitted into its mapped height and cut a drum
+  under its dome down to a stub (Église du Dôme, Paris). A tower part without a
+  mapped `roof:shape` gets a pyramid, unless another part stands on it
+  (`carriesPart`: a shaft under its belfry stage).
+- **Top row of a part that carries another.** It takes no tile that nothing may
+  stand on (an up socket without entries in `sockets.v`, i.e. a belfry).
 - **Roof colour** where none is mapped on the part (`partRoofColour`): small
   parts are stone like their walls; otherwise the building's own mapped roof
   colour (parts do not inherit it by themselves, and the Münster's spire is

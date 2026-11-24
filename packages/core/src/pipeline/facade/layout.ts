@@ -215,6 +215,8 @@ export interface FacadeHints {
   front?: Vec2;
   /** False for towers that leave the clock to another tower of the building. Default true. */
   clock?: boolean;
+  /** Another part stands on this one: its top row takes no tile that nothing may stand on (a belfry). */
+  carries?: boolean;
 }
 
 /**
@@ -471,6 +473,7 @@ export function layoutFacade(
       if (t.maxWidth !== undefined && t.maxWidth < cell.width) return;
       if (cell.blocked && !t.blockedOk) return;
       if (cell.narrow && t.role !== 'blank') return;
+      if (hints.carries && cell.row === levels - 1 && (style.sockets.v[t.up] ?? []).length === 0) return;
       mask |= 1 << ti;
     });
     domains[index] = mask;

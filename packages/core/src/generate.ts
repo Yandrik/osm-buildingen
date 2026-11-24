@@ -13,13 +13,14 @@ import { buildRoof } from './pipeline/roofs';
 import { fitEaves, straightEaves, trimBumps } from './pipeline/roofs/eaves';
 import {
   blockingTop,
+  carriesPart,
   frontOf,
   frontPart,
   lidOver,
   partRoofColour,
   partWallColour,
   setVolume,
-  volumeOf,
+  volumesOf,
   worshipParts,
 } from './pipeline/volumes';
 import { applyRoofToWalls, buildWalls } from './pipeline/walls';
@@ -321,17 +322,25 @@ function generateParts(input: BuildingInput, mapped: readonly PartInput[]): Buil
       return null; // a degenerate part is left out, the rest of the building still builds
     }
   };
-  const specs = inputs.map(resolvePart);
-  // Places of worship: each part's role picks its rows and tiles; towers without a mapped roof
-  // get a pyramid, and parts without a mapped roof colour one that suits their role.
+  // Places of worship: a mapped part without a roof shape is flat, as in OSM. The style's
+  // pitched roofs would otherwise be fitted into its mapped height and cut the drum under a
+  // dome, or the hall under a tower's upper stage, down to a stub.
   const worship = parent.type === 'worship';
-  const volumes: PartVolume[] = specs.map((s) => (s && worship ? volumeOf(s) : 'main'));
+  const unroofed = inputs.map((p, i) => worship && i < givenInputs.length && p.roof?.shape === undefined);
+  unroofed.forEach((u, i) => {
+    const p = inputs[i];
+    if (u && p) inputs[i] = { ...p, roof: { ...p.roof, shape: 'flat' } };
+  });
+  const specs = inputs.map(resolvePart);
+  // Each part's role picks its rows and tiles; towers without a mapped roof get a pyramid unless
+  // another part stands on them, and parts without a mapped roof colour one that suits their role.
+  const volumes: PartVolume[] = worship ? volumesOf(specs) : specs.map(() => 'main');
   if (worship)
     volumes.forEach((v, i) => {
       let p = inputs[i];
       let s = specs[i];
       if (!p || !s) return;
-      if (v === 'tower' && p.roof?.shape === undefined) {
+      if (v === 'tower' && unroofed[i] && !carriesPart(specs, i)) {
         p = { ...p, roof: { ...p.roof, shape: 'pyramidal' } };
         s = resolvePart(p);
         if (!s) return;
@@ -405,7 +414,11 @@ function generateParts(input: BuildingInput, mapped: readonly PartInput[]): Buil
       },
       corridors,
       volumes[i],
-      { front: i === entrance ? front : undefined, clock: i === clockTower },
+      {
+        front: i === entrance ? front : undefined,
+        clock: i === clockTower,
+        carries: worship && carriesPart(specs, i),
+      },
     );
     meshes.push(mesh);
     if (mesh.debug) {
